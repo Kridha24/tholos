@@ -20,11 +20,5 @@
 <div id="grid-wrap">
   {% include "partials/table_grid.html" %}
 </div>
-<h2 class="table-changes">Recent changes</h2>
-{% if not changes %}<p class="muted">No changes yet.</p>{% endif %}
-{% for change in changes %}
-<p class="small muted">
-  {{ change.actor }} · version {{ change.version }} · <span class="num">{{ change.at|localtime }}</span>
-</p>
-{% endfor %}
+{% include "partials/table_changes.html" %}
 {% endblock %}

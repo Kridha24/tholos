@@ -1,0 +1,9 @@
+<div id="table-changes"{% if oob %} hx-swap-oob="true"{% endif %}>
+<h2 class="table-changes">Recent changes</h2>
+{% if not changes %}<p class="muted">No changes yet.</p>{% endif %}
+{% for change in changes %}
+<p class="small muted">
+  {{ change.actor }} · version {{ change.version }} · <span class="num">{{ change.at|localtime }}</span>
+</p>
+{% endfor %}
+</div>

@@ -804,8 +804,11 @@ async def table_page(request: Request) -> Response:
 
 
 def _grid(request: Request, name: str, **extra) -> Response:
+    # A rejected change must leave the visible history as it is.
+    oob = not (extra.get("error") or extra.get("conflict"))
     return render(
-        request, "partials/table_grid.html", **_table_ctx(db_of(request), name) | extra
+        request, "partials/table_grid.html",
+        **_table_ctx(db_of(request), name) | {"oob": oob} | extra,
     )
 
 

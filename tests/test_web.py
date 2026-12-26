@@ -765,6 +765,60 @@ def test_schedule_edit_validation_preserves_submitted_values(client, side):
     assert w.list_schedules(side, agent_id) == [first, other]
 
 
+HISTORY_SWAP = '<div id="table-changes" hx-swap-oob="true">'
+
+
+def test_table_mutations_refresh_recent_changes(client, side):
+    w.create_table(side, "board", ["title"], "you")
+
+    def history(response):
+        assert response.status_code == 200
+        return response.text.split(HISTORY_SWAP, 1)[1]
+
+    assert "version 1" in history(post(client, "/tables/board/rows"))
+
+    row = w.get_table(side, "board")["rows"][0]
+    url = f"/tables/board/rows/{row['id']}"
+    edit = {"column": "title", "value": "new", "expected_version": row["version"]}
+    assert history(put(client, url, edit)).index("version 2") >= 0
+
+    imported = post(
+        client, "/tables/board/import",
+        files={"file": ("rows.csv", b"title\nfirst\n", "text/csv")},
+    )
+    assert history(imported).count("you") == 3
+
+    row = w.get_table(side, "board")["rows"][0]
+    deleted = post(client, f"{url}/delete", {"expected_version": row["version"]})
+    assert history(deleted).count("you") == 4
+
+
+def test_table_rejected_changes_keep_recent_changes(client, side):
+    w.create_table(side, "board", ["title"], "you")
+    row_id = w.add_rows(side, "board", [{"title": "one"}], "you")[0]
+    stale = {"column": "title", "value": "two", "expected_version": 99}
+    responses = [
+        put(client, f"/tables/board/rows/{row_id}", stale),
+        post(client, f"/tables/board/rows/{row_id}/delete", {"expected_version": 99}),
+        post(client, "/tables/board/import", files={"file": ("bad.csv", b"nope\nx\n", "text/csv")}),
+    ]
+    for response in responses:
+        assert response.status_code == 200
+        assert 'role="alert"' in response.text
+        assert 'id="table-changes"' not in response.text
+
+
+def test_table_refreshed_history_is_limited_to_ten(client, side):
+    w.create_table(side, "board", ["title"], "you")
+    for _ in range(11):
+        response = post(client, "/tables/board/rows")
+    history = response.text.split(HISTORY_SWAP, 1)[1]
+    assert history.count('class="small muted"') == 10
+    page = client.get("/tables/board").text
+    assert page.count('id="table-changes"') == 1
+    assert "hx-swap-oob" not in page
+
+
 def test_empty_table_has_grid_empty_state(client, side):
     w.create_table(side, "empty", ["title", "score"], "you")
     response = client.get("/tables/empty")
